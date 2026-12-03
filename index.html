@@ -437,13 +437,13 @@
             window.webkitSpeechRecognition ||
             window.MediaRecorder
           );
-        let h = `<div class="row" style="align-items:center"><span class="mut">${S.rev ? "復習 " : ""}${S.done}文完了 ／ 残り${S.q.length - S.i}文 ・ ${LN[S.lv]}</span><button class="b g sm" style="margin:0;flex:0 0 auto" onclick="fin()">やめる</button></div>
+        let h = `<div class="row" style="align-items:center"><span class="mut">${S.rev ? "復習 " : ""}${S.done}文完了 ／ 残り${S.q.length - S.i}文 ・ ${LN[S.lv]}</span><button class="b g sm" style="margin:0;flex:0 0 auto;width:auto;padding:8px 16px" onclick="fin()">やめる</button></div>
   <div class="bar" style="margin:8px 0"><i style="width:${(S.done / (S.done + S.q.length - S.i)) * 100}%"></i></div>
   <div class="card"><div class="en">${ws.map((w, i) => (S.h.has(i) ? `<span class="w h ${sh ? "r" : ""}">${esc(w)}</span>` : `<span class="w">${esc(w)}</span>`)).join(" ")}</div><div class="ja">${esc(x.ja)}</div></div>`;
+        if (mic && (S.st == 0 || S.used))
+          h += `<div class="card">${S.st == 0 ? `<button class="b g" id="mic" onclick="mic()" style="margin:0">🎤 声に出して録音</button>` : '<div class="mut">あなたの回答</div>'}<div id="tr" style="margin-top:8px">${S.tr ? "📝 " + esc(S.tr) : ""}</div><audio id="au" controls ${S.au ? `src="${S.au}"` : "hidden"} style="width:100%;margin-top:8px"></audio></div>`;
         if (S.st == 0) {
-          if (mic)
-            h += `<div class="card"><button class="b g" id="mic" onclick="mic()">🎤 声に出して録音</button><div id="tr" class="mut" style="margin-top:8px"></div><audio id="au" controls hidden style="width:100%;margin-top:8px"></audio></div>`;
-          h += `<button class="b" onclick="S.st=1;card()">👀 正解を表示</button>`;
+          h += `<button class="b" onclick="stopMic();S.st=1;card()">👀 正解を表示</button>`;
         } else if (S.st == 1) {
           h += `<div class="mut" style="text-align:center">自分の答えは合っていましたか？</div><div class="row"><button class="b ok" style="font-size:28px" onclick="judge(1)">⭕</button><button class="b ng" style="font-size:28px" onclick="judge(0)">❌</button></div>`;
         } else if (S.st == 2) {
@@ -489,12 +489,18 @@
         S.i++;
         S.h = null;
         S.st = 0;
+        S.tr = S.au = "";
+        S.used = 0;
+        S.st = 0;
         card();
       }
       function again() {
         S.q.push(S.q[S.i]);
         S.i++;
         S.h = null;
+        S.st = 0;
+        S.tr = S.au = "";
+        S.used = 0;
         S.st = 0;
         card();
       }
@@ -504,6 +510,9 @@
         S.done++;
         S.i++;
         S.h = null;
+        S.st = 0;
+        S.tr = S.au = "";
+        S.used = 0;
         S.st = 0;
         toast("ミス回数を0にしました");
         card();
@@ -525,8 +534,12 @@
           b.textContent = "🎤 もう一度録音";
           return;
         }
+        S.used = 1;
+        S.tr = "";
+        S.au = "";
         b.textContent = "⏹ 停止";
         $("#tr").textContent = "聞いています…";
+        $("#au").hidden = true;
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (SR) {
           try {
@@ -535,10 +548,10 @@
             rc.continuous = true;
             rc.interimResults = true;
             rc.onresult = (e) => {
+              const v = [...e.results].map((r) => r[0].transcript).join(" ");
+              if (S) S.tr = v;
               const t = $("#tr");
-              if (t)
-                t.textContent =
-                  "📝 " + [...e.results].map((r) => r[0].transcript).join(" ");
+              if (t) t.textContent = "📝 " + v;
             };
             rc.onerror = () => {};
             rc.start();
@@ -551,20 +564,21 @@
             const st = await navigator.mediaDevices.getUserMedia({
               audio: true,
             });
-            const ch = [];
-            mr = new MediaRecorder(st);
-            mr.ondataavailable = (e) => ch.push(e.data);
-            mr.onstop = () => {
+            const ch = [],
+              m = new MediaRecorder(st);
+            mr = m;
+            m.ondataavailable = (e) => ch.push(e.data);
+            m.onstop = () => {
               st.getTracks().forEach((t) => t.stop());
+              const u = URL.createObjectURL(new Blob(ch, { type: m.mimeType }));
+              if (S) S.au = u;
               const a = $("#au");
               if (a) {
-                a.src = URL.createObjectURL(
-                  new Blob(ch, { type: mr.mimeType }),
-                );
+                a.src = u;
                 a.hidden = false;
               }
             };
-            mr.start();
+            m.start();
           } catch (e) {
             mr = null;
             if (!rc) {
