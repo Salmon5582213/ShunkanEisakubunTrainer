@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>瞬間英作文トレーナー</title>
+    <style>
+      :root {
+        --bg: #f4f6fb;
+        --fg: #1c1e26;
+        --card: #fff;
+        --ac: #4f6df5;
+        --ok: #1f9d63;
+        --ng: #e5484d;
+        --mut: #7b8190;
+        --gy: #c4c8d2;
+        --hl: #ffe7a0;
+        --bd: #e1e4ec;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #13151b;
+          --fg: #eceef5;
+          --card: #1d2029;
+          --ac: #7c93ff;
+          --ok: #3ec98a;
+          --ng: #ff6b70;
+          --mut: #98a0b2;
+          --gy: #4a4f5e;
+          --hl: #6b5a1a;
+          --bd: #2c303c;
+          color-scheme: dark;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #13151b;
+        --fg: #eceef5;
+        --card: #1d2029;
+        --ac: #7c93ff;
+        --ok: #3ec98a;
+        --ng: #ff6b70;
+        --mut: #98a0b2;
+        --gy: #4a4f5e;
+        --hl: #6b5a1a;
+        --bd: #2c303c;
+        color-scheme: dark;
+      }
+      html {
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          16px/1.6 -apple-system,
+          "Hiragino Sans",
+          "Noto Sans JP",
+          sans-serif;
+      }
+      #app {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 16px 14px 40px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 6px 0 14px;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 0 0 8px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--bd);
+        border-radius: 16px;
+        padding: 14px;
+        margin: 0 0 12px;
+      }
+      .b {
+        display: block;
+        width: 100%;
+        border: 0;
+        border-radius: 12px;
+        padding: 13px;
+        margin: 8px 0 0;
+        font-size: 16px;
+        font-weight: 700;
+        background: var(--ac);
+        color: #fff;
+      }
+      .b.s {
+        background: transparent;
+        color: var(--ac);
+        border: 1.5px solid var(--ac);
+      }
+      .b.g {
+        background: var(--bd);
+        color: var(--fg);
+      }
+      .b.ok {
+        background: var(--ok);
+      }
+      .b.ng {
+        background: var(--ng);
+      }
+      .b:disabled {
+        opacity: 0.4;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+      }
+      .row > * {
+        flex: 1;
+      }
+      .sm {
+        font-size: 13px;
+        padding: 8px;
+        font-weight: 600;
+      }
+      .mut {
+        color: var(--mut);
+        font-size: 13px;
+      }
+      .seg button {
+        flex: 1;
+        border: 1.5px solid var(--ac);
+        background: transparent;
+        color: var(--ac);
+        padding: 10px 4px;
+        border-radius: 10px;
+        font-weight: 700;
+        font-size: 14px;
+      }
+      .seg button.on {
+        background: var(--ac);
+        color: #fff;
+      }
+      input,
+      textarea {
+        width: 100%;
+        font: inherit;
+        padding: 10px;
+        border-radius: 10px;
+        border: 1.5px solid var(--bd);
+        background: var(--bg);
+        color: var(--fg);
+      }
+      textarea {
+        min-height: 150px;
+      }
+      .en {
+        font-size: 22px;
+        line-height: 2.1;
+        font-weight: 600;
+      }
+      .w {
+        display: inline-block;
+        margin: 0 3px;
+        padding: 0 3px;
+        border-radius: 6px;
+      }
+      .w.h {
+        background: var(--gy);
+        color: transparent;
+        user-select: none;
+      }
+      .w.h.r {
+        background: var(--hl);
+        color: var(--fg);
+      }
+      .ja {
+        font-size: 16px;
+        color: var(--mut);
+        margin-top: 8px;
+        border-top: 1px dashed var(--bd);
+        padding-top: 10px;
+      }
+      .bar {
+        height: 8px;
+        background: var(--bd);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--ac);
+      }
+      .pop {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 150px;
+        pointer-events: none;
+        z-index: 9;
+        animation: pp 0.75s ease-out forwards;
+      }
+      @keyframes pp {
+        0% {
+          transform: scale(0.2) rotate(-20deg);
+          opacity: 0;
+        }
+        30% {
+          transform: scale(1.15);
+          opacity: 1;
+        }
+        100% {
+          transform: scale(1) translateY(-30px);
+          opacity: 0;
+        }
+      }
+      .big {
+        font-size: 44px;
+        font-weight: 800;
+        text-align: center;
+        margin: 6px 0;
+      }
+      .mod {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.55);
+        z-index: 8;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+      }
+      .mod > div {
+        background: var(--card);
+        width: 100%;
+        max-width: 560px;
+        border-radius: 18px 18px 0 0;
+        padding: 16px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+        max-height: 90%;
+        overflow: auto;
+      }
+      .tg {
+        position: fixed;
+        left: 50%;
+        bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%);
+        background: #222;
+        color: #fff;
+        padding: 10px 16px;
+        border-radius: 20px;
+        z-index: 10;
+        font-size: 14px;
+      }
+      details summary {
+        cursor: pointer;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      const $ = (s) => document.querySelector(s),
+        LV = [40, 70, 100],
+        LN = { 40: "やさしい", 70: "ふつう", 100: "むずかしい" };
+      let D;
+      try {
+        D = JSON.parse(localStorage.getItem("eng1"));
+      } catch (e) {}
+      if (!D || !D.units) D = { units: [], days: {}, lv: 40 };
+      const save = () => {
+        try {
+          localStorage.setItem("eng1", JSON.stringify(D));
+        } catch (e) {}
+      };
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      const uid = () => Math.random().toString(36).slice(2, 9);
+      const shuf = (a) =>
+        a
+          .map((x) => [Math.random(), x])
+          .sort((p, q) => p[0] - q[0])
+          .map((p) => p[1]);
+      const today = () => {
+        const d = new Date();
+        return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+      };
+      const view = (h) => {
+        $("#app").innerHTML = h;
+        scrollTo(0, 0);
+      };
+      function toast(t) {
+        const e = document.createElement("div");
+        e.className = "tg";
+        e.textContent = t;
+        document.body.appendChild(e);
+        setTimeout(() => e.remove(), 2200);
+      }
+      const learned = (x, l) => (x.c[l] || 0) >= 2;
+      let S = null,
+        rc = null,
+        mr = null;
+
+      function home() {
+        stopMic();
+        S = null;
+        const lv = D.lv,
+          vis = D.units.filter((u) => !u.hid),
+          hid = D.units.filter((u) => u.hid);
+        const rv = vis.reduce(
+            (a, u) => a + u.s.filter((x) => x.w >= 2).length,
+            0,
+          ),
+          td = D.days[today()] || { min: 0, cnt: 0 };
+        let h = "<h1>🗣️ 瞬間英作文</h1>";
+        if (!D.units.length) {
+          h +=
+            '<div class="card"><h2>はじめましょう</h2><p class="mut">学習する英文のデータがありません。JSONを読み込むか、英文を作成してください。</p><button class="b" onclick="impUI()">📂 JSONを読み込む</button><button class="b s" onclick="create()">✏️ 英文を作成する</button></div>';
+          return view(h);
+        }
+        h += `<div class="card"><div class="mut">今日の学習：${td.cnt}文 / ${Math.round(td.min * 10) / 10}分</div><div class="mut" style="margin-top:8px">隠す単語の割合（難易度）</div><div class="row seg" style="margin-top:4px">${LV.map((l) => `<button class="${l == lv ? "on" : ""}" onclick="D.lv=${l};save();home()">${LN[l]}<br>${l}%</button>`).join("")}</div></div>`;
+        h += `<div class="card"><h2>🔁 復習（ミス2回以上）</h2><div class="mut">対象：<b>${rv}</b> 文</div><button class="b ng" ${rv ? "" : "disabled"} onclick="start(null,'rev')">復習する</button></div>`;
+        vis.forEach((u) => {
+          const m = u.s.filter((x) => learned(x, lv)).length;
+          h += `<div class="card"><h2>📘 ${esc(u.name)}</h2><div class="mut">${u.s.length}文 ／ ${LN[lv]}で習得 ${m}文</div><div class="bar" style="margin:6px 0"><i style="width:${u.s.length ? (m / u.s.length) * 100 : 0}%"></i></div>
+    <div class="row"><button class="b" onclick="start('${u.id}','seq')">順番に学習</button><button class="b" onclick="start('${u.id}','rnd')">ランダム学習</button></div>
+    <div class="row" style="margin-top:6px"><button class="b g sm" onclick="exp('${u.id}',0)">共有</button><button class="b g sm" onclick="create('${u.id}')">編集</button><button class="b g sm" onclick="hide('${u.id}',1)">非表示</button><button class="b g sm" onclick="del('${u.id}')">削除</button></div></div>`;
+        });
+        if (hid.length)
+          h += `<details class="card"><summary>非表示の単元（${hid.length}）</summary>${hid.map((u) => `<div class="row" style="align-items:center;margin-top:8px"><span>${esc(u.name)}</span><button class="b g sm" style="margin:0" onclick="hide('${u.id}',0)">再表示</button></div>`).join("")}</details>`;
+        h += `<div class="card"><button class="b s" onclick="create()">✏️ 英文を作成する</button><button class="b s" onclick="impUI()">📂 JSONを読み込む</button><button class="b s" onclick="expAll()">💾 全データを保存（進捗つき）</button></div>
+  <details class="card"><summary>🧹 リセット（久しぶりの学習・難易度を変えたいとき）</summary>
+  <p class="mut">単元の追加や削除はありません。記録だけを戻します。</p>
+  <button class="b g" onclick="resetW()">ミスの記録を消す（全単元・ミス回数を0に）</button>
+  <button class="b g" onclick="resetC(1)">${LN[lv]}の習得をやり直す（未学習に戻す）</button>
+  <button class="b g" onclick="resetC(0)">全難易度の習得をやり直す</button></details>`;
+        view(h);
+      }
+      function resetW() {
+        if (confirm("全単元のミス回数を0にします。よろしいですか？")) {
+          D.units.forEach((u) => u.s.forEach((x) => (x.w = 0)));
+          save();
+          home();
+          toast("ミス回数を0にしました");
+        }
+      }
+      function resetC(one) {
+        if (
+          confirm(
+            (one ? LN[D.lv] + "の" : "全難易度の") +
+              "習得状況を未学習に戻します。よろしいですか？",
+          )
+        ) {
+          D.units.forEach((u) =>
+            u.s.forEach((x) => {
+              if (one) x.c[D.lv] = 0;
+              else x.c = {};
+            }),
+          );
+          save();
+          home();
+          toast("未学習に戻しました");
+        }
+      }
+      function hide(id, f) {
+        D.units.find((u) => u.id == id).hid = f;
+        save();
+        home();
+      }
+      function del(id) {
+        const u = D.units.find((u) => u.id == id);
+        if (confirm("「" + u.name + "」を削除します。元に戻せません。")) {
+          D.units = D.units.filter((x) => x.id != id);
+          save();
+          home();
+        }
+      }
+
+      function start(id, mode) {
+        const lv = D.lv;
+        let q;
+        if (mode == "rev")
+          q = shuf(
+            D.units
+              .filter((u) => !u.hid)
+              .flatMap((u) => u.s.filter((x) => x.w >= 2)),
+          );
+        else {
+          const u = D.units.find((u) => u.id == id);
+          q =
+            mode == "seq"
+              ? [...u.s]
+              : [
+                  ...shuf(u.s.filter((x) => !learned(x, lv))),
+                  ...shuf(u.s.filter((x) => learned(x, lv))),
+                ];
+        }
+        if (!q.length) return toast("対象の英文がありません");
+        S = {
+          q,
+          i: 0,
+          lv,
+          rev: mode == "rev",
+          t0: Date.now(),
+          done: 0,
+          ok: 0,
+          h: null,
+          st: 0,
+          total: q.length,
+        };
+        card();
+      }
+      function card() {
+        stopMic();
+        const x = S.q[S.i];
+        if (!x) return fin();
+        const ws = x.en.split(/\s+/).filter(Boolean);
+        if (!S.h) {
+          const n = Math.max(1, Math.round((ws.length * S.lv) / 100));
+          S.h = new Set(shuf([...ws.keys()]).slice(0, n));
+        }
+        const sh = S.st >= 1,
+          mic = !!(
+            window.SpeechRecognition ||
+            window.webkitSpeechRecognition ||
+            window.MediaRecorder
+          );
+        let h = `<div class="row" style="align-items:center"><span class="mut">${S.rev ? "復習 " : ""}${S.done}文完了 ／ 残り${S.q.length - S.i}文 ・ ${LN[S.lv]}</span><button class="b g sm" style="margin:0;flex:0 0 auto" onclick="fin()">やめる</button></div>
+  <div class="bar" style="margin:8px 0"><i style="width:${(S.done / (S.done + S.q.length - S.i)) * 100}%"></i></div>
+  <div class="card"><div class="en">${ws.map((w, i) => (S.h.has(i) ? `<span class="w h ${sh ? "r" : ""}">${esc(w)}</span>` : `<span class="w">${esc(w)}</span>`)).join(" ")}</div><div class="ja">${esc(x.ja)}</div></div>`;
+        if (S.st == 0) {
+          if (mic)
+            h += `<div class="card"><button class="b g" id="mic" onclick="mic()">🎤 声に出して録音</button><div id="tr" class="mut" style="margin-top:8px"></div><audio id="au" controls hidden style="width:100%;margin-top:8px"></audio></div>`;
+          h += `<button class="b" onclick="S.st=1;card()">👀 正解を表示</button>`;
+        } else if (S.st == 1) {
+          h += `<div class="mut" style="text-align:center">自分の答えは合っていましたか？</div><div class="row"><button class="b ok" style="font-size:28px" onclick="judge(1)">⭕</button><button class="b ng" style="font-size:28px" onclick="judge(0)">❌</button></div>`;
+        } else if (S.st == 2) {
+          h += `<button class="b" onclick="next()">次へ ▶</button>`;
+        } else {
+          h += `<div class="mut" style="text-align:center">正解です！この文は？</div><div class="row"><button class="b s" onclick="again()">🔁 もう一度復習</button><button class="b ok" onclick="memo()">✅ 覚えた</button></div>`;
+        }
+        view(h);
+      }
+      function pop(ok) {
+        const e = document.createElement("div");
+        e.className = "pop";
+        e.textContent = ok ? "🎉" : "💦";
+        document.body.appendChild(e);
+        if (navigator.vibrate) navigator.vibrate(ok ? [40] : [80, 50, 80]);
+        setTimeout(() => e.remove(), 800);
+      }
+      function judge(ok) {
+        const x = S.q[S.i];
+        pop(ok);
+        if (ok) {
+          x.c[S.lv] = (x.c[S.lv] || 0) + 1;
+          S.ok++;
+          if (!S.rev || x.w < 2) {
+          }
+        } else {
+          x.c[S.lv] = 0;
+          x.w = (x.w || 0) + 1;
+        }
+        save();
+        S.last = ok;
+        if (S.rev && ok) {
+          S.st = 3;
+        } else {
+          S.st = 2;
+        }
+        if (!S.rev || !ok) S.done++;
+        card();
+      }
+      function next() {
+        const x = S.q[S.i];
+        if (S.rev && !S.last) S.q.push(x);
+        S.i++;
+        S.h = null;
+        S.st = 0;
+        card();
+      }
+      function again() {
+        S.q.push(S.q[S.i]);
+        S.i++;
+        S.h = null;
+        S.st = 0;
+        card();
+      }
+      function memo() {
+        S.q[S.i].w = 0;
+        save();
+        S.done++;
+        S.i++;
+        S.h = null;
+        S.st = 0;
+        toast("ミス回数を0にしました");
+        card();
+      }
+
+      function stopMic() {
+        try {
+          rc && rc.stop();
+        } catch (e) {}
+        try {
+          mr && mr.state == "recording" && mr.stop();
+        } catch (e) {}
+        rc = mr = null;
+      }
+      async function mic() {
+        const b = $("#mic");
+        if (rc || mr) {
+          stopMic();
+          b.textContent = "🎤 もう一度録音";
+          return;
+        }
+        b.textContent = "⏹ 停止";
+        $("#tr").textContent = "聞いています…";
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SR) {
+          try {
+            rc = new SR();
+            rc.lang = "en-US";
+            rc.continuous = true;
+            rc.interimResults = true;
+            rc.onresult = (e) => {
+              const t = $("#tr");
+              if (t)
+                t.textContent =
+                  "📝 " + [...e.results].map((r) => r[0].transcript).join(" ");
+            };
+            rc.onerror = () => {};
+            rc.start();
+          } catch (e) {
+            rc = null;
+          }
+        }
+        if (window.MediaRecorder && navigator.mediaDevices) {
+          try {
+            const st = await navigator.mediaDevices.getUserMedia({
+              audio: true,
+            });
+            const ch = [];
+            mr = new MediaRecorder(st);
+            mr.ondataavailable = (e) => ch.push(e.data);
+            mr.onstop = () => {
+              st.getTracks().forEach((t) => t.stop());
+              const a = $("#au");
+              if (a) {
+                a.src = URL.createObjectURL(
+                  new Blob(ch, { type: mr.mimeType }),
+                );
+                a.hidden = false;
+              }
+            };
+            mr.start();
+          } catch (e) {
+            mr = null;
+            if (!rc) {
+              toast("マイクを使えませんでした");
+              b.textContent = "🎤 声に出して録音";
+            }
+          }
+        }
+      }
+
+      function fin() {
+        stopMic();
+        if (!S) return home();
+        const sec = Math.round((Date.now() - S.t0) / 1000),
+          m = Math.floor(sec / 60),
+          s = sec % 60,
+          t = D.days[today()] || { min: 0, cnt: 0 };
+        t.min += sec / 60;
+        t.cnt += S.done;
+        D.days[today()] = t;
+        save();
+        view(`<h1>🎊 おつかれさま！</h1><div class="card"><div class="mut">今回の学習時間</div><div class="big">${m}分${s}秒</div><div class="mut">完了した文</div><div class="big">${S.done}文</div><div class="mut" style="text-align:center">⭕ ${S.ok}回 ／ ❌ ${S.done - S.ok}回</div></div>
+  <div class="card"><p class="mut">進捗はこの端末に自動保存されています。端末の変更やデータ消去に備えて、JSONでも保存しておくと安心です。</p><button class="b" onclick="expAll()">💾 進捗をJSONで保存</button></div><button class="b s" onclick="home()">ホームへ戻る</button>`);
+        S = null;
+      }
+
+      function toJ(u, p) {
+        return {
+          format: "eigo-v1",
+          unit: u.name,
+          sentences: u.s.map((x) =>
+            p ? { en: x.en, ja: x.ja, w: x.w, c: x.c } : { en: x.en, ja: x.ja },
+          ),
+        };
+      }
+      function exp(id, p) {
+        const u = D.units.find((u) => u.id == id);
+        modal(toJ(u, p), u.name + (p ? "_進捗つき" : ""));
+      }
+      function expAll() {
+        modal(
+          {
+            format: "eigo-v1",
+            units: D.units.map((u) => toJ(u, 1)),
+            days: D.days,
+          },
+          "eigo_all",
+        );
+      }
+      function modal(o, n) {
+        const t = JSON.stringify(o, null, 1),
+          m = document.createElement("div");
+        m.className = "mod";
+        m.innerHTML =
+          '<div><h2>JSON</h2><p class="mut">コピーして共有・保存してください。</p><textarea id="jt" readonly></textarea><button class="b" id="cp">📋 コピー</button><button class="b s" id="fs">⬇️ ファイルに保存</button><button class="b g" id="cl">閉じる</button></div>';
+        document.body.appendChild(m);
+        $("#jt").value = t;
+        $("#cp").onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(t);
+          } catch (e) {
+            $("#jt").select();
+            document.execCommand("copy");
+          }
+          toast("コピーしました");
+        };
+        $("#fs").onclick = () => {
+          try {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(
+              new Blob([t], { type: "application/json" }),
+            );
+            a.download = n + ".json";
+            a.click();
+          } catch (e) {
+            toast("保存できないためコピーを使ってください");
+          }
+        };
+        $("#cl").onclick = () => m.remove();
+      }
+      function impUI() {
+        const m = document.createElement("div");
+        m.className = "mod";
+        m.innerHTML =
+          '<div><h2>JSONを読み込む</h2><input type="file" id="if" accept=".json,application/json"><p class="mut">またはここに貼り付け：</p><textarea id="it" placeholder="JSONを貼り付け"></textarea><button class="b" id="ok">読み込む</button><button class="b g" id="cl">閉じる</button></div>';
+        document.body.appendChild(m);
+        $("#if").onchange = (e) => {
+          const f = e.target.files[0];
+          if (f) f.text().then((t) => ($("#it").value = t));
+        };
+        $("#ok").onclick = () => {
+          if (imp($("#it").value)) m.remove();
+        };
+        $("#cl").onclick = () => m.remove();
+      }
+      function imp(t) {
+        let j;
+        try {
+          j = JSON.parse(t);
+        } catch (e) {
+          toast("JSONの形式が正しくありません");
+          return false;
+        }
+        const us = j.units || (j.sentences ? [j] : []);
+        let n = 0;
+        us.forEach((o) => {
+          const name = String(o.unit || o.name || "").trim();
+          if (!name || !Array.isArray(o.sentences)) return;
+          let u = D.units.find((x) => x.name == name);
+          if (!u) {
+            u = { id: uid(), name, hid: 0, s: [] };
+            D.units.push(u);
+          }
+          o.sentences.forEach((s) => {
+            if (!s.en || !s.ja) return;
+            const e = u.s.find((x) => x.en == s.en);
+            if (e) {
+              if (s.c) {
+                e.w = +s.w || 0;
+                e.c = s.c;
+              }
+            } else {
+              u.s.push({
+                en: String(s.en).trim(),
+                ja: String(s.ja).trim(),
+                w: +s.w || 0,
+                c: s.c || {},
+              });
+              n++;
+            }
+          });
+        });
+        if (j.days)
+          for (const k in j.days) {
+            const a = D.days[k],
+              b = j.days[k];
+            D.days[k] = a
+              ? { min: Math.max(a.min, b.min), cnt: Math.max(a.cnt, b.cnt) }
+              : b;
+          }
+        if (!us.length) {
+          toast("単元データが見つかりません");
+          return false;
+        }
+        save();
+        home();
+        toast(n + "文を追加しました");
+        return true;
+      }
+      function create(id) {
+        const u = id ? D.units.find((x) => x.id == id) : null;
+        view(`<h1>${u ? "✏️ 単元を編集" : "✏️ 英文を作成"}</h1><div class="card"><div class="mut">単元名（本・サイト名など／必須）</div><input id="un" placeholder="例：中学英語1000文">
+  <div class="mut" style="margin-top:12px">1行に「英文 | 日本語訳」の形式で入力${u ? "（行の追加・修正・削除ができます）" : ""}</div><textarea id="ut" placeholder="I went to the park yesterday. | 私は昨日公園に行きました。&#10;She likes reading books. | 彼女は本を読むのが好きです。"></textarea>
+  <div class="mut" id="cn" style="margin-top:6px"></div>${u ? '<div class="mut" style="margin-top:6px">※英文を書き換えると、その文のミス回数・習得状況はリセットされます。日本語訳だけの修正なら記録は保持されます。</div>' : ""}
+  <button class="b" onclick="addU(${u ? `'${u.id}'` : ""})">${u ? "変更を保存" : "追加して保存"}</button></div><button class="b s" onclick="home()">もどる</button>`);
+        $("#ut").oninput = () => {
+          const r = parse($("#ut").value);
+          $("#cn").textContent =
+            r.ok.length + "文を認識" + (r.ng ? `（形式エラー ${r.ng}行）` : "");
+        };
+        if (u) {
+          $("#un").value = u.name;
+          $("#ut").value = u.s.map((x) => x.en + " | " + x.ja).join("\n");
+          $("#ut").oninput();
+        }
+      }
+      function parse(t) {
+        const ok = [];
+        let ng = 0;
+        t.split(/\n/).forEach((l) => {
+          if (!l.trim()) return;
+          const p = l.split(/\s*[|｜\t]\s*/);
+          if (p.length >= 2 && p[0].trim() && p[1].trim())
+            ok.push({ en: p[0].trim(), ja: p.slice(1).join(" ").trim() });
+          else ng++;
+        });
+        return { ok, ng };
+      }
+      function addU(id) {
+        const name = $("#un").value.trim(),
+          r = parse($("#ut").value);
+        if (!name) return toast("単元名を入力してください");
+        if (!r.ok.length) return toast("英文が1つもありません");
+        if (
+          r.ng &&
+          !confirm(r.ng + "行は形式エラーのため無視されます。続けますか？")
+        )
+          return;
+        if (id) {
+          const u = D.units.find((x) => x.id == id);
+          if (D.units.some((x) => x.id != id && x.name == name))
+            return toast("同じ名前の単元があります");
+          const old = u.s;
+          u.name = name;
+          u.s = r.ok.map((n) => {
+            const o = old.find((x) => x.en == n.en);
+            return o
+              ? { en: n.en, ja: n.ja, w: o.w, c: o.c }
+              : { en: n.en, ja: n.ja, w: 0, c: {} };
+          });
+          save();
+          home();
+          toast("変更を保存しました");
+        } else {
+          imp(
+            JSON.stringify({ format: "eigo-v1", unit: name, sentences: r.ok }),
+          );
+        }
+      }
+      home();
+    </script>
+  </body>
+</html>
