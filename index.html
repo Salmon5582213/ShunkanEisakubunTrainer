@@ -528,19 +528,25 @@
         rc = mr = null;
       }
       async function mic() {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         const b = $("#mic");
         if (rc || mr) {
           stopMic();
           b.textContent = "🎤 もう一度録音";
+          if (!S.tr)
+            $("#tr").textContent = SR
+              ? "（文字起こしできませんでした）"
+              : "（このブラウザは文字起こしに未対応です。録音のみ残ります）";
           return;
         }
         S.used = 1;
         S.tr = "";
         S.au = "";
         b.textContent = "⏹ 停止";
-        $("#tr").textContent = "聞いています…";
         $("#au").hidden = true;
-        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        $("#tr").textContent = SR
+          ? "聞いています…"
+          : "録音中…（このブラウザは文字起こしに未対応です）";
         if (SR) {
           try {
             rc = new SR();
@@ -554,6 +560,11 @@
               if (t) t.textContent = "📝 " + v;
             };
             rc.onerror = () => {};
+            rc.onend = () => {
+              const t = $("#tr");
+              if (t && S && !S.tr)
+                t.textContent = "（文字起こしできませんでした）";
+            };
             rc.start();
           } catch (e) {
             rc = null;
@@ -584,6 +595,7 @@
             if (!rc) {
               toast("マイクを使えませんでした");
               b.textContent = "🎤 声に出して録音";
+              $("#tr").textContent = "";
             }
           }
         }
