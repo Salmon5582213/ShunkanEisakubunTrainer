@@ -277,6 +277,7 @@
         D = JSON.parse(localStorage.getItem("eng1"));
       } catch (e) {}
       if (!D || !D.units) D = { units: [], days: {}, lv: 40 };
+      if (!D.seeded) D.seeded = [];
       const save = () => {
         try {
           localStorage.setItem("eng1", JSON.stringify(D));
@@ -317,6 +318,7 @@
         stopMic();
         S = null;
         const lv = D.lv,
+          srt = D.sort || "reg",
           vis = D.units.filter((u) => !u.hid),
           hid = D.units.filter((u) => u.hid);
         const rv = vis.reduce(
@@ -330,13 +332,44 @@
             '<div class="card"><h2>はじめましょう</h2><p class="mut">学習する英文のデータがありません。JSONを読み込むか、英文を作成してください。</p><button class="b" onclick="impUI()">📂 JSONを読み込む</button><button class="b s" onclick="create()">✏️ 英文を作成する</button></div>';
           return view(h);
         }
-        h += `<div class="card"><div class="mut">今日の学習：${td.cnt}文 / ${Math.round(td.min * 10) / 10}分</div><div class="mut" style="margin-top:8px">隠す単語の割合（難易度）</div><div class="row seg" style="margin-top:4px">${LV.map((l) => `<button class="${l == lv ? "on" : ""}" onclick="D.lv=${l};save();home()">${LN[l]}<br>${l}%</button>`).join("")}</div></div>`;
+        const rem = (u) => u.s.filter((x) => !learned(x, lv)).length;
+        const key = {
+          reg: () => 0,
+          name: (a, b) => a.name.localeCompare(b.name, "ja"),
+          rem: (a, b) => rem(b) - rem(a),
+          recent: (a, b) => (b.last || 0) - (a.last || 0),
+        };
+        const SN = {
+          reg: "登録順",
+          name: "名前順",
+          rem: "未習得順",
+          recent: "最近学習",
+        };
+        h += `<div class="card"><div class="mut">今日の学習：${td.cnt}文 / ${Math.round(td.min * 10) / 10}分</div><div class="mut" style="margin-top:8px">隠す単語の割合（難易度）</div><div class="row seg" style="margin-top:4px">${LV.map((l) => `<button class="${l == lv ? "on" : ""}" onclick="D.lv=${l};save();home()">${LN[l]}<br>${l}%</button>`).join("")}</div>
+  <div class="mut" style="margin-top:10px">単元の並び順</div><div class="row seg" style="margin-top:4px">${Object.keys(
+    SN,
+  )
+    .map(
+      (k) =>
+        `<button class="${k == srt ? "on" : ""}" onclick="D.sort='${k}';save();home()">${SN[k]}</button>`,
+    )
+    .join("")}</div></div>`;
         h += `<div class="card"><h2>🔁 復習（ミス2回以上）</h2><div class="mut">対象：<b>${rv}</b> 文</div><button class="b ng" ${rv ? "" : "disabled"} onclick="start(null,'rev')">復習する</button></div>`;
+        const gs = [];
         vis.forEach((u) => {
-          const m = u.s.filter((x) => learned(x, lv)).length;
-          h += `<div class="card"><h2>📘 ${esc(u.name)}</h2><div class="mut">${u.s.length}文 ／ ${LN[lv]}で習得 ${m}文</div><div class="bar" style="margin:6px 0"><i style="width:${u.s.length ? (m / u.s.length) * 100 : 0}%"></i></div>
-    <div class="row"><button class="b" onclick="start('${u.id}','seq')">順番に学習</button><button class="b" onclick="start('${u.id}','rnd')">ランダム学習</button></div>
-    <div class="row" style="margin-top:6px"><button class="b g sm" onclick="exp('${u.id}',0)">共有</button><button class="b g sm" onclick="create('${u.id}')">編集</button><button class="b g sm" onclick="hide('${u.id}',1)">非表示</button><button class="b g sm" onclick="del('${u.id}')">削除</button></div></div>`;
+          const g = u.group || "その他";
+          if (!gs.includes(g)) gs.push(g);
+        });
+        gs.forEach((g) => {
+          const l = vis
+            .filter((u) => (u.group || "その他") == g)
+            .sort(key[srt]);
+          const n = l.reduce((a, u) => a + u.s.length, 0),
+            m = l.reduce(
+              (a, u) => a + u.s.filter((x) => learned(x, lv)).length,
+              0,
+            );
+          h += `<details class="card" data-g="${esc(g)}" ${D.og && D.og[g] ? "open" : ""} ontoggle="tg(this)"><summary><b>📂 ${esc(g)}</b>　<span class="mut">${l.length}単元・習得 ${m}/${n}文</span></summary>${l.map((u) => cardH(u, lv)).join("")}</details>`;
         });
         if (hid.length)
           h += `<details class="card"><summary>非表示の単元（${hid.length}）</summary>${hid.map((u) => `<div class="row" style="align-items:center;margin-top:8px"><span>${esc(u.name)}</span><button class="b g sm" style="margin:0" onclick="hide('${u.id}',0)">再表示</button></div>`).join("")}</details>`;
@@ -347,6 +380,17 @@
   <button class="b g" onclick="resetC(1)">${LN[lv]}の習得をやり直す（未学習に戻す）</button>
   <button class="b g" onclick="resetC(0)">全難易度の習得をやり直す</button></details>`;
         view(h);
+      }
+      function cardH(u, lv) {
+        const m = u.s.filter((x) => learned(x, lv)).length;
+        return `<details style="border-top:1px solid var(--bd);margin-top:10px;padding-top:10px"><summary>📘 ${esc(u.name)}<div class="mut">${u.s.length}文 ／ 習得 ${m}文</div><div class="bar" style="margin:4px 0"><i style="width:${u.s.length ? (m / u.s.length) * 100 : 0}%"></i></div></summary>
+  <div class="row"><button class="b" onclick="start('${u.id}','seq')">順番に学習</button><button class="b" onclick="start('${u.id}','rnd')">ランダム学習</button></div>
+  <div class="row" style="margin-top:6px"><button class="b g sm" onclick="exp('${u.id}',0)">共有</button><button class="b g sm" onclick="create('${u.id}')">編集</button><button class="b g sm" onclick="hide('${u.id}',1)">非表示</button><button class="b g sm" onclick="del('${u.id}')">削除</button></div></details>`;
+      }
+      function tg(e) {
+        D.og = D.og || {};
+        D.og[e.dataset.g] = e.open;
+        save();
       }
       function resetW() {
         if (confirm("全単元のミス回数を0にします。よろしいですか？")) {
@@ -399,6 +443,7 @@
           );
         else {
           const u = D.units.find((u) => u.id == id);
+          u.last = Date.now();
           q =
             mode == "seq"
               ? [...u.s]
@@ -439,7 +484,7 @@
           );
         let h = `<div class="row" style="align-items:center"><span class="mut">${S.rev ? "復習 " : ""}${S.done}文完了 ／ 残り${S.q.length - S.i}文 ・ ${LN[S.lv]}</span><button class="b g sm" style="margin:0;flex:0 0 auto;width:auto;padding:8px 16px" onclick="fin()">やめる</button></div>
   <div class="bar" style="margin:8px 0"><i style="width:${(S.done / (S.done + S.q.length - S.i)) * 100}%"></i></div>
-  <div class="card"><div class="en">${ws.map((w, i) => (S.h.has(i) ? `<span class="w h ${sh ? "r" : ""}">${esc(w)}</span>` : `<span class="w">${esc(w)}</span>`)).join(" ")}</div><div class="ja">${esc(x.ja)}</div></div>`;
+  <div class="card"><div class="en">${ws.map((w, i) => (S.h.has(i) ? `<span class="w h ${sh ? "r" : ""}">${esc(w)}</span>` : `<span class="w">${esc(w)}</span>`)).join(" ")}</div><div class="ja">${esc(x.ja)}</div>${sh && x.t ? `<div class="mut" style="margin-top:8px">📌 ${esc(x.t)}</div>` : ""}</div>`;
         if (mic && (S.st == 0 || S.used))
           h += `<div class="card">${S.st == 0 ? `<button class="b g" id="mic" onclick="mic()" style="margin:0">🎤 声に出して録音</button>` : '<div class="mut">あなたの回答</div>'}<div id="tr" style="margin-top:8px">${S.tr ? "📝 " + esc(S.tr) : ""}</div><audio id="au" controls ${S.au ? `src="${S.au}"` : "hidden"} style="width:100%;margin-top:8px"></audio></div>`;
         if (S.st == 0) {
@@ -621,10 +666,74 @@
         return {
           format: "eigo-v1",
           unit: u.name,
-          sentences: u.s.map((x) =>
-            p ? { en: x.en, ja: x.ja, w: x.w, c: x.c } : { en: x.en, ja: x.ja },
-          ),
+          group: u.group || "",
+          sentences: u.s.map((x) => {
+            const o = { en: x.en, ja: x.ja };
+            if (x.t) o.t = x.t;
+            if (p) {
+              o.w = x.w;
+              o.c = x.c;
+            }
+            return o;
+          }),
         };
+      }
+      function imp(t) {
+        let j;
+        try {
+          j = JSON.parse(t);
+        } catch (e) {
+          toast("JSONの形式が正しくありません");
+          return false;
+        }
+        const us = j.units || (j.sentences ? [j] : []);
+        let n = 0;
+        us.forEach((o) => {
+          const name = String(o.unit || o.name || "").trim();
+          if (!name || !Array.isArray(o.sentences)) return;
+          let u = D.units.find((x) => x.name == name);
+          if (!u) {
+            u = { id: uid(), name, hid: 0, group: o.group || "", s: [] };
+            D.units.push(u);
+          }
+          if (!u.group && o.group) u.group = o.group;
+          o.sentences.forEach((s) => {
+            if (!s.en || !s.ja) return;
+            const e = u.s.find((x) => x.en == s.en);
+            if (e) {
+              if (s.c) {
+                e.w = +s.w || 0;
+                e.c = s.c;
+              }
+              if (s.t && !e.t) e.t = s.t;
+            } else {
+              u.s.push({
+                en: String(s.en).trim(),
+                ja: String(s.ja).trim(),
+                t: s.t || "",
+                w: +s.w || 0,
+                c: s.c || {},
+              });
+              n++;
+            }
+          });
+        });
+        if (j.days)
+          for (const k in j.days) {
+            const a = D.days[k],
+              b = j.days[k];
+            D.days[k] = a
+              ? { min: Math.max(a.min, b.min), cnt: Math.max(a.cnt, b.cnt) }
+              : b;
+          }
+        if (!us.length) {
+          toast("単元データが見つかりません");
+          return false;
+        }
+        save();
+        home();
+        toast(n + "文を追加しました");
+        return true;
       }
       function exp(id, p) {
         const u = D.units.find((u) => u.id == id);
@@ -686,77 +795,7 @@
         };
         $("#cl").onclick = () => m.remove();
       }
-      function imp(t) {
-        let j;
-        try {
-          j = JSON.parse(t);
-        } catch (e) {
-          toast("JSONの形式が正しくありません");
-          return false;
-        }
-        const us = j.units || (j.sentences ? [j] : []);
-        let n = 0;
-        us.forEach((o) => {
-          const name = String(o.unit || o.name || "").trim();
-          if (!name || !Array.isArray(o.sentences)) return;
-          let u = D.units.find((x) => x.name == name);
-          if (!u) {
-            u = { id: uid(), name, hid: 0, s: [] };
-            D.units.push(u);
-          }
-          o.sentences.forEach((s) => {
-            if (!s.en || !s.ja) return;
-            const e = u.s.find((x) => x.en == s.en);
-            if (e) {
-              if (s.c) {
-                e.w = +s.w || 0;
-                e.c = s.c;
-              }
-            } else {
-              u.s.push({
-                en: String(s.en).trim(),
-                ja: String(s.ja).trim(),
-                w: +s.w || 0,
-                c: s.c || {},
-              });
-              n++;
-            }
-          });
-        });
-        if (j.days)
-          for (const k in j.days) {
-            const a = D.days[k],
-              b = j.days[k];
-            D.days[k] = a
-              ? { min: Math.max(a.min, b.min), cnt: Math.max(a.cnt, b.cnt) }
-              : b;
-          }
-        if (!us.length) {
-          toast("単元データが見つかりません");
-          return false;
-        }
-        save();
-        home();
-        toast(n + "文を追加しました");
-        return true;
-      }
-      function create(id) {
-        const u = id ? D.units.find((x) => x.id == id) : null;
-        view(`<h1>${u ? "✏️ 単元を編集" : "✏️ 英文を作成"}</h1><div class="card"><div class="mut">単元名（本・サイト名など／必須）</div><input id="un" placeholder="例：中学英語1000文">
-  <div class="mut" style="margin-top:12px">1行に「英文 | 日本語訳」の形式で入力${u ? "（行の追加・修正・削除ができます）" : ""}</div><textarea id="ut" placeholder="I went to the park yesterday. | 私は昨日公園に行きました。&#10;She likes reading books. | 彼女は本を読むのが好きです。"></textarea>
-  <div class="mut" id="cn" style="margin-top:6px"></div>${u ? '<div class="mut" style="margin-top:6px">※英文を書き換えると、その文のミス回数・習得状況はリセットされます。日本語訳だけの修正なら記録は保持されます。</div>' : ""}
-  <button class="b" onclick="addU(${u ? `'${u.id}'` : ""})">${u ? "変更を保存" : "追加して保存"}</button></div><button class="b s" onclick="home()">もどる</button>`);
-        $("#ut").oninput = () => {
-          const r = parse($("#ut").value);
-          $("#cn").textContent =
-            r.ok.length + "文を認識" + (r.ng ? `（形式エラー ${r.ng}行）` : "");
-        };
-        if (u) {
-          $("#un").value = u.name;
-          $("#ut").value = u.s.map((x) => x.en + " | " + x.ja).join("\n");
-          $("#ut").oninput();
-        }
-      }
+
       function parse(t) {
         const ok = [];
         let ng = 0;
@@ -769,8 +808,29 @@
         });
         return { ok, ng };
       }
+      function create(id) {
+        const u = id ? D.units.find((x) => x.id == id) : null;
+        const gl = [...new Set(D.units.map((x) => x.group).filter(Boolean))];
+        view(`<h1>${u ? "✏️ 単元を編集" : "✏️ 英文を作成"}</h1><div class="card"><div class="mut">単元名（本・サイト名など／必須）</div><input id="un" placeholder="例：中学英語1000文">
+  <div class="mut" style="margin-top:12px">学年・カテゴリ（任意。例：中1）</div><input id="ug" list="gl" placeholder="未入力なら「その他」"><datalist id="gl">${gl.map((g) => `<option value="${esc(g)}">`).join("")}</datalist>
+  <div class="mut" style="margin-top:12px">1行に「英文 | 日本語訳」の形式で入力${u ? "（行の追加・修正・削除ができます）" : ""}</div><textarea id="ut" placeholder="I went to the park yesterday. | 私は昨日公園に行きました。&#10;She likes reading books. | 彼女は本を読むのが好きです。"></textarea>
+  <div class="mut" id="cn" style="margin-top:6px"></div>${u ? '<div class="mut" style="margin-top:6px">※英文を書き換えると、その文のミス回数・習得状況・単元名タグはリセットされます。日本語訳だけの修正なら保持されます。</div>' : ""}
+  <button class="b" onclick="addU(${u ? `'${u.id}'` : ""})">${u ? "変更を保存" : "追加して保存"}</button></div><button class="b s" onclick="home()">もどる</button>`);
+        $("#ut").oninput = () => {
+          const r = parse($("#ut").value);
+          $("#cn").textContent =
+            r.ok.length + "文を認識" + (r.ng ? `（形式エラー ${r.ng}行）` : "");
+        };
+        if (u) {
+          $("#un").value = u.name;
+          $("#ug").value = u.group || "";
+          $("#ut").value = u.s.map((x) => x.en + " | " + x.ja).join("\n");
+          $("#ut").oninput();
+        }
+      }
       function addU(id) {
         const name = $("#un").value.trim(),
+          group = $("#ug").value.trim(),
           r = parse($("#ut").value);
         if (!name) return toast("単元名を入力してください");
         if (!r.ok.length) return toast("英文が1つもありません");
@@ -785,21 +845,1409 @@
             return toast("同じ名前の単元があります");
           const old = u.s;
           u.name = name;
+          u.group = group;
           u.s = r.ok.map((n) => {
             const o = old.find((x) => x.en == n.en);
             return o
-              ? { en: n.en, ja: n.ja, w: o.w, c: o.c }
-              : { en: n.en, ja: n.ja, w: 0, c: {} };
+              ? { en: n.en, ja: n.ja, t: o.t || "", w: o.w, c: o.c }
+              : { en: n.en, ja: n.ja, t: "", w: 0, c: {} };
           });
           save();
           home();
           toast("変更を保存しました");
         } else {
           imp(
-            JSON.stringify({ format: "eigo-v1", unit: name, sentences: r.ok }),
+            JSON.stringify({
+              format: "eigo-v1",
+              unit: name,
+              group,
+              sentences: r.ok,
+            }),
           );
         }
       }
+      const PRESET = [];
+      PRESET.push(
+        ...[
+          {
+            name: "中1-1 be動詞・代名詞・複数形",
+            group: "中1",
+            s: [
+              ["I am a student.", "私は学生です。", "be動詞①（I・You・複数）"],
+              [
+                "You are my friend.",
+                "あなたは私の友達です。",
+                "be動詞①（I・You・複数）",
+              ],
+              [
+                "We are in the same class.",
+                "私たちは同じクラスです。",
+                "be動詞①（I・You・複数）",
+              ],
+              [
+                "I am from Canada.",
+                "私はカナダの出身です。",
+                "be動詞①（I・You・複数）",
+              ],
+              [
+                "You are very kind.",
+                "あなたはとても親切です。",
+                "be動詞①（I・You・複数）",
+              ],
+              [
+                "They are my classmates.",
+                "彼らは私のクラスメートです。",
+                "be動詞①（I・You・複数）",
+              ],
+              [
+                "I am twelve years old.",
+                "私は12歳です。",
+                "be動詞①（I・You・複数）",
+              ],
+              [
+                "We are good friends.",
+                "私たちは仲の良い友達です。",
+                "be動詞①（I・You・複数）",
+              ],
+              [
+                "You are late today.",
+                "あなたは今日遅刻です。",
+                "be動詞①（I・You・複数）",
+              ],
+              [
+                "I am happy today.",
+                "私は今日うれしいです。",
+                "be動詞①（I・You・複数）",
+              ],
+              [
+                "They are in the library.",
+                "彼らは図書館にいます。",
+                "be動詞①（I・You・複数）",
+              ],
+              [
+                "I'm Tom. Nice to meet you.",
+                "私はトムです。はじめまして。",
+                "be動詞①（I・You・複数）",
+              ],
+              [
+                "He is my brother.",
+                "彼は私の兄（弟）です。",
+                "be動詞②（He・She・It・This・That）",
+              ],
+              [
+                "She is a teacher.",
+                "彼女は先生です。",
+                "be動詞②（He・She・It・This・That）",
+              ],
+              [
+                "It is a cat.",
+                "それは猫です。",
+                "be動詞②（He・She・It・This・That）",
+              ],
+              [
+                "This is my bag.",
+                "これは私のかばんです。",
+                "be動詞②（He・She・It・This・That）",
+              ],
+              [
+                "That is a big building.",
+                "あれは大きな建物です。",
+                "be動詞②（He・She・It・This・That）",
+              ],
+              [
+                "Tom is tall.",
+                "トムは背が高いです。",
+                "be動詞②（He・She・It・This・That）",
+              ],
+              [
+                "My mother is a nurse.",
+                "私の母は看護師です。",
+                "be動詞②（He・She・It・This・That）",
+              ],
+              [
+                "The movie is very interesting.",
+                "その映画はとてもおもしろいです。",
+                "be動詞②（He・She・It・This・That）",
+              ],
+              [
+                "She is in the kitchen.",
+                "彼女は台所にいます。",
+                "be動詞②（He・She・It・This・That）",
+              ],
+              [
+                "That is my school.",
+                "あれは私の学校です。",
+                "be動詞②（He・She・It・This・That）",
+              ],
+              [
+                "It is sunny today.",
+                "今日は晴れです。",
+                "be動詞②（He・She・It・This・That）",
+              ],
+              [
+                "This is a present for you.",
+                "これはあなたへのプレゼントです。",
+                "be動詞②（He・She・It・This・That）",
+              ],
+              [
+                "I am not a teacher.",
+                "私は先生ではありません。",
+                "be動詞の否定文・疑問文",
+              ],
+              [
+                "You are not late.",
+                "あなたは遅れていません。",
+                "be動詞の否定文・疑問文",
+              ],
+              [
+                "He is not at home.",
+                "彼は家にいません。",
+                "be動詞の否定文・疑問文",
+              ],
+              [
+                "This is not my pen.",
+                "これは私のペンではありません。",
+                "be動詞の否定文・疑問文",
+              ],
+              [
+                "Are you a student?",
+                "あなたは学生ですか。",
+                "be動詞の否定文・疑問文",
+              ],
+              [
+                "Is she your sister?",
+                "彼女はあなたのお姉さん（妹）ですか。",
+                "be動詞の否定文・疑問文",
+              ],
+              [
+                "Is this your bike?",
+                "これはあなたの自転車ですか。",
+                "be動詞の否定文・疑問文",
+              ],
+              [
+                "Are they in the park?",
+                "彼らは公園にいますか。",
+                "be動詞の否定文・疑問文",
+              ],
+              ["Yes, I am.", "はい、そうです。", "be動詞の否定文・疑問文"],
+              [
+                "No, she is not.",
+                "いいえ、彼女は違います。",
+                "be動詞の否定文・疑問文",
+              ],
+              [
+                "Is it cold outside?",
+                "外は寒いですか。",
+                "be動詞の否定文・疑問文",
+              ],
+              [
+                "Are you hungry?",
+                "お腹はすいていますか。",
+                "be動詞の否定文・疑問文",
+              ],
+              [
+                "This is my bike.",
+                "これは私の自転車です。",
+                "代名詞（I・my・me／he・his・him など）",
+              ],
+              [
+                "I like him.",
+                "私は彼が好きです。",
+                "代名詞（I・my・me／he・his・him など）",
+              ],
+              [
+                "Tom is my friend. I often play with him.",
+                "トムは私の友達です。私はよく彼と遊びます。",
+                "代名詞（I・my・me／he・his・him など）",
+              ],
+              [
+                "Her name is Emi.",
+                "彼女の名前はエミです。",
+                "代名詞（I・my・me／he・his・him など）",
+              ],
+              [
+                "Our teacher is kind.",
+                "私たちの先生は親切です。",
+                "代名詞（I・my・me／he・his・him など）",
+              ],
+              [
+                "Please help me.",
+                "私を手伝ってください。",
+                "代名詞（I・my・me／he・his・him など）",
+              ],
+              [
+                "I know them.",
+                "私は彼らを知っています。",
+                "代名詞（I・my・me／he・his・him など）",
+              ],
+              [
+                "Your bag is nice.",
+                "あなたのかばんはすてきですね。",
+                "代名詞（I・my・me／he・his・him など）",
+              ],
+              [
+                "Do you know her?",
+                "あなたは彼女を知っていますか。",
+                "代名詞（I・my・me／he・his・him など）",
+              ],
+              [
+                "His mother teaches us English.",
+                "彼のお母さんは私たちに英語を教えています。",
+                "代名詞（I・my・me／he・his・him など）",
+              ],
+              [
+                "Mike has a dog. Its name is Max.",
+                "マイクは犬を飼っています。その名前はマックスです。",
+                "代名詞（I・my・me／he・his・him など）",
+              ],
+              [
+                "This book is mine.",
+                "この本は私のものです。",
+                "代名詞（I・my・me／he・his・him など）",
+              ],
+              [
+                "I have two dogs.",
+                "私は犬を2匹飼っています。",
+                "名詞の複数形・a/an・数量",
+              ],
+              [
+                "She has three pencils.",
+                "彼女は鉛筆を3本持っています。",
+                "名詞の複数形・a/an・数量",
+              ],
+              [
+                "We need some eggs.",
+                "私たちは卵がいくつか必要です。",
+                "名詞の複数形・a/an・数量",
+              ],
+              [
+                "I have a lot of books.",
+                "私はたくさんの本を持っています。",
+                "名詞の複数形・a/an・数量",
+              ],
+              [
+                "He eats an apple every day.",
+                "彼は毎日りんごを1個食べます。",
+                "名詞の複数形・a/an・数量",
+              ],
+              [
+                "Many students ride bikes.",
+                "多くの生徒が自転車に乗ります。",
+                "名詞の複数形・a/an・数量",
+              ],
+              [
+                "Three children are in the room.",
+                "3人の子どもが部屋にいます。",
+                "名詞の複数形・a/an・数量",
+              ],
+              [
+                "I have a few friends in London.",
+                "私にはロンドンに数人の友達がいます。",
+                "名詞の複数形・a/an・数量",
+              ],
+              [
+                "I need an umbrella.",
+                "私は傘が必要です。",
+                "名詞の複数形・a/an・数量",
+              ],
+              [
+                "These are my books.",
+                "これらは私の本です。",
+                "名詞の複数形・a/an・数量",
+              ],
+              [
+                "Those women are teachers.",
+                "あの女性たちは先生です。",
+                "名詞の複数形・a/an・数量",
+              ],
+              [
+                "Do you have any brothers?",
+                "あなたには兄弟がいますか。",
+                "名詞の複数形・a/an・数量",
+              ],
+            ],
+          },
+          {
+            name: "中1-2 一般動詞・三単現",
+            group: "中1",
+            s: [
+              [
+                "I play soccer after school.",
+                "私は放課後にサッカーをします。",
+                "一般動詞（肯定文）",
+              ],
+              [
+                "We study English every day.",
+                "私たちは毎日英語を勉強します。",
+                "一般動詞（肯定文）",
+              ],
+              ["I like music.", "私は音楽が好きです。", "一般動詞（肯定文）"],
+              [
+                "They live near the station.",
+                "彼らは駅の近くに住んでいます。",
+                "一般動詞（肯定文）",
+              ],
+              [
+                "I walk to school.",
+                "私は歩いて学校に行きます。",
+                "一般動詞（肯定文）",
+              ],
+              [
+                "We eat lunch at noon.",
+                "私たちは正午に昼食を食べます。",
+                "一般動詞（肯定文）",
+              ],
+              [
+                "You speak English well.",
+                "あなたは英語を上手に話します。",
+                "一般動詞（肯定文）",
+              ],
+              [
+                "I have two brothers.",
+                "私には兄弟が2人います。",
+                "一般動詞（肯定文）",
+              ],
+              [
+                "We watch TV after dinner.",
+                "私たちは夕食後にテレビを見ます。",
+                "一般動詞（肯定文）",
+              ],
+              ["I get up at six.", "私は6時に起きます。", "一般動詞（肯定文）"],
+              [
+                "They play the piano well.",
+                "彼らはピアノを上手に弾きます。",
+                "一般動詞（肯定文）",
+              ],
+              [
+                "I want a new bike.",
+                "私は新しい自転車がほしいです。",
+                "一般動詞（肯定文）",
+              ],
+              [
+                "I do not like carrots.",
+                "私はにんじんが好きではありません。",
+                "一般動詞の否定文（don't）",
+              ],
+              [
+                "We don't have school on Sunday.",
+                "私たちは日曜日は学校がありません。",
+                "一般動詞の否定文（don't）",
+              ],
+              [
+                "You don't need an umbrella.",
+                "あなたは傘は必要ありません。",
+                "一般動詞の否定文（don't）",
+              ],
+              [
+                "They don't play tennis.",
+                "彼らはテニスをしません。",
+                "一般動詞の否定文（don't）",
+              ],
+              [
+                "I don't know his name.",
+                "私は彼の名前を知りません。",
+                "一般動詞の否定文（don't）",
+              ],
+              [
+                "We do not eat breakfast at school.",
+                "私たちは学校で朝食を食べません。",
+                "一般動詞の否定文（don't）",
+              ],
+              [
+                "I don't watch TV in the morning.",
+                "私は朝はテレビを見ません。",
+                "一般動詞の否定文（don't）",
+              ],
+              [
+                "I don't speak French.",
+                "私はフランス語を話しません。",
+                "一般動詞の否定文（don't）",
+              ],
+              [
+                "I don't have a pen.",
+                "私はペンを持っていません。",
+                "一般動詞の否定文（don't）",
+              ],
+              [
+                "They don't live here.",
+                "彼らはここに住んでいません。",
+                "一般動詞の否定文（don't）",
+              ],
+              [
+                "We don't drink coffee.",
+                "私たちはコーヒーを飲みません。",
+                "一般動詞の否定文（don't）",
+              ],
+              [
+                "I don't understand this question.",
+                "私はこの問題がわかりません。",
+                "一般動詞の否定文（don't）",
+              ],
+              [
+                "Do you like dogs?",
+                "あなたは犬が好きですか。",
+                "一般動詞の疑問文（Do you ～?）",
+              ],
+              [
+                "Do you play baseball?",
+                "あなたは野球をしますか。",
+                "一般動詞の疑問文（Do you ～?）",
+              ],
+              [
+                "Do they live near here?",
+                "彼らはこの近くに住んでいますか。",
+                "一般動詞の疑問文（Do you ～?）",
+              ],
+              [
+                "Do you have a pencil?",
+                "あなたは鉛筆を持っていますか。",
+                "一般動詞の疑問文（Do you ～?）",
+              ],
+              [
+                "Do we have homework today?",
+                "今日は宿題がありますか。",
+                "一般動詞の疑問文（Do you ～?）",
+              ],
+              [
+                "Do you know that girl?",
+                "あなたはあの女の子を知っていますか。",
+                "一般動詞の疑問文（Do you ～?）",
+              ],
+              [
+                "Yes, I do.",
+                "はい、そうです。",
+                "一般動詞の疑問文（Do you ～?）",
+              ],
+              [
+                "No, I don't.",
+                "いいえ、違います。",
+                "一般動詞の疑問文（Do you ～?）",
+              ],
+              [
+                "Do you walk to school?",
+                "あなたは歩いて学校に行きますか。",
+                "一般動詞の疑問文（Do you ～?）",
+              ],
+              [
+                "Do your parents speak English?",
+                "あなたの両親は英語を話しますか。",
+                "一般動詞の疑問文（Do you ～?）",
+              ],
+              [
+                "Do you want some water?",
+                "水はいりますか。",
+                "一般動詞の疑問文（Do you ～?）",
+              ],
+              [
+                "Do you study in the library?",
+                "あなたは図書館で勉強しますか。",
+                "一般動詞の疑問文（Do you ～?）",
+              ],
+              [
+                "He plays tennis on Sundays.",
+                "彼は日曜日にテニスをします。",
+                "三単現（-s・-es）",
+              ],
+              ["She likes cats.", "彼女は猫が好きです。", "三単現（-s・-es）"],
+              [
+                "My father works at a bank.",
+                "私の父は銀行で働いています。",
+                "三単現（-s・-es）",
+              ],
+              [
+                "Tom goes to school by bus.",
+                "トムはバスで通学しています。",
+                "三単現（-s・-es）",
+              ],
+              [
+                "She watches TV every night.",
+                "彼女は毎晩テレビを見ます。",
+                "三単現（-s・-es）",
+              ],
+              [
+                "He studies math hard.",
+                "彼は数学を熱心に勉強します。",
+                "三単現（-s・-es）",
+              ],
+              [
+                "My sister has a new phone.",
+                "私の姉（妹）は新しい携帯電話を持っています。",
+                "三単現（-s・-es）",
+              ],
+              [
+                "The train comes at seven.",
+                "電車は7時に来ます。",
+                "三単現（-s・-es）",
+              ],
+              [
+                "She washes the dishes after dinner.",
+                "彼女は夕食後にお皿を洗います。",
+                "三単現（-s・-es）",
+              ],
+              [
+                "Our teacher teaches science.",
+                "私たちの先生は理科を教えています。",
+                "三単現（-s・-es）",
+              ],
+              [
+                "He speaks three languages.",
+                "彼は3つの言語を話します。",
+                "三単現（-s・-es）",
+              ],
+              [
+                "My dog runs in the park every morning.",
+                "私の犬は毎朝公園で走ります。",
+                "三単現（-s・-es）",
+              ],
+              [
+                "He does not like fish.",
+                "彼は魚が好きではありません。",
+                "三単現の否定文・疑問文（doesn't・Does）",
+              ],
+              [
+                "She doesn't have a car.",
+                "彼女は車を持っていません。",
+                "三単現の否定文・疑問文（doesn't・Does）",
+              ],
+              [
+                "My brother doesn't play the guitar.",
+                "私の兄（弟）はギターを弾きません。",
+                "三単現の否定文・疑問文（doesn't・Does）",
+              ],
+              [
+                "Tom doesn't eat breakfast.",
+                "トムは朝食を食べません。",
+                "三単現の否定文・疑問文（doesn't・Does）",
+              ],
+              [
+                "The shop doesn't open on Monday.",
+                "その店は月曜日は開いていません。",
+                "三単現の否定文・疑問文（doesn't・Does）",
+              ],
+              [
+                "Does she play the piano?",
+                "彼女はピアノを弾きますか。",
+                "三単現の否定文・疑問文（doesn't・Does）",
+              ],
+              [
+                "Does he live in this town?",
+                "彼はこの町に住んでいますか。",
+                "三単現の否定文・疑問文（doesn't・Does）",
+              ],
+              [
+                "Does your mother work on Saturdays?",
+                "あなたのお母さんは土曜日に働きますか。",
+                "三単現の否定文・疑問文（doesn't・Does）",
+              ],
+              [
+                "Does Tom have a brother?",
+                "トムには兄弟がいますか。",
+                "三単現の否定文・疑問文（doesn't・Does）",
+              ],
+              [
+                "Yes, she does.",
+                "はい、弾きます。",
+                "三単現の否定文・疑問文（doesn't・Does）",
+              ],
+              [
+                "No, he doesn't.",
+                "いいえ、住んでいません。",
+                "三単現の否定文・疑問文（doesn't・Does）",
+              ],
+              [
+                "Does this bus go to the station?",
+                "このバスは駅に行きますか。",
+                "三単現の否定文・疑問文（doesn't・Does）",
+              ],
+            ],
+          },
+          {
+            name: "中1-3 命令文・疑問詞①（What・Where・Who）",
+            group: "中1",
+            s: [
+              ["Open the door.", "ドアを開けなさい。", "命令文・Let's"],
+              ["Be quiet, please.", "静かにしてください。", "命令文・Let's"],
+              [
+                "Don't run in the hall.",
+                "廊下を走ってはいけません。",
+                "命令文・Let's",
+              ],
+              ["Look at the board.", "黒板を見なさい。", "命令文・Let's"],
+              ["Please sit down.", "座ってください。", "命令文・Let's"],
+              ["Don't be late.", "遅れないで。", "命令文・Let's"],
+              [
+                "Wash your hands before lunch.",
+                "昼食の前に手を洗いなさい。",
+                "命令文・Let's",
+              ],
+              ["Let's play soccer.", "サッカーをしましょう。", "命令文・Let's"],
+              [
+                "Let's go to the library.",
+                "図書館に行きましょう。",
+                "命令文・Let's",
+              ],
+              ["Be careful.", "気をつけて。", "命令文・Let's"],
+              [
+                "Don't forget your homework.",
+                "宿題を忘れないで。",
+                "命令文・Let's",
+              ],
+              [
+                "Let's have lunch together.",
+                "いっしょに昼食を食べましょう。",
+                "命令文・Let's",
+              ],
+              ["What is this?", "これは何ですか。", "疑問詞 What"],
+              [
+                "What do you want for lunch?",
+                "昼食に何がほしいですか。",
+                "疑問詞 What",
+              ],
+              ["What is your name?", "あなたの名前は何ですか。", "疑問詞 What"],
+              [
+                "What sport do you like?",
+                "あなたはどんなスポーツが好きですか。",
+                "疑問詞 What",
+              ],
+              ["What time is it?", "今何時ですか。", "疑問詞 What"],
+              [
+                "What do you do on weekends?",
+                "あなたは週末に何をしますか。",
+                "疑問詞 What",
+              ],
+              [
+                "What color is your bag?",
+                "あなたのかばんは何色ですか。",
+                "疑問詞 What",
+              ],
+              [
+                "What does he study?",
+                "彼は何を勉強していますか。",
+                "疑問詞 What",
+              ],
+              [
+                "What subject do you like?",
+                "あなたは何の教科が好きですか。",
+                "疑問詞 What",
+              ],
+              ["What day is it today?", "今日は何曜日ですか。", "疑問詞 What"],
+              [
+                "What is in the box?",
+                "箱の中には何が入っていますか。",
+                "疑問詞 What",
+              ],
+              [
+                "What do you have in your bag?",
+                "あなたはかばんの中に何を持っていますか。",
+                "疑問詞 What",
+              ],
+              [
+                "Where do you live?",
+                "あなたはどこに住んでいますか。",
+                "疑問詞 Where",
+              ],
+              [
+                "Where is my phone?",
+                "私の携帯電話はどこですか。",
+                "疑問詞 Where",
+              ],
+              [
+                "Where are you from?",
+                "あなたはどこの出身ですか。",
+                "疑問詞 Where",
+              ],
+              ["Where is the station?", "駅はどこですか。", "疑問詞 Where"],
+              [
+                "Where does he work?",
+                "彼はどこで働いていますか。",
+                "疑問詞 Where",
+              ],
+              [
+                "Where do you play basketball?",
+                "あなたはどこでバスケットボールをしますか。",
+                "疑問詞 Where",
+              ],
+              ["Where is the library?", "図書館はどこですか。", "疑問詞 Where"],
+              ["Where are my shoes?", "私のくつはどこですか。", "疑問詞 Where"],
+              [
+                "Where does she study?",
+                "彼女はどこで勉強しますか。",
+                "疑問詞 Where",
+              ],
+              [
+                "Where do they eat lunch?",
+                "彼らはどこで昼食を食べますか。",
+                "疑問詞 Where",
+              ],
+              [
+                "Where is the post office?",
+                "郵便局はどこですか。",
+                "疑問詞 Where",
+              ],
+              [
+                "Where are the children?",
+                "子どもたちはどこにいますか。",
+                "疑問詞 Where",
+              ],
+              [
+                "Who is that man?",
+                "あの男の人は誰ですか。",
+                "疑問詞 Who・Whose",
+              ],
+              [
+                "Who is your favorite singer?",
+                "あなたの好きな歌手は誰ですか。",
+                "疑問詞 Who・Whose",
+              ],
+              [
+                "Who plays the guitar in your band?",
+                "あなたのバンドでは誰がギターを弾きますか。",
+                "疑問詞 Who・Whose",
+              ],
+              ["Who is she?", "彼女は誰ですか。", "疑問詞 Who・Whose"],
+              [
+                "Who cooks dinner at your house?",
+                "あなたの家では誰が夕食を作りますか。",
+                "疑問詞 Who・Whose",
+              ],
+              [
+                "Who is the girl with the long hair?",
+                "髪の長い女の子は誰ですか。",
+                "疑問詞 Who・Whose",
+              ],
+              [
+                "Whose bag is this?",
+                "これは誰のかばんですか。",
+                "疑問詞 Who・Whose",
+              ],
+              [
+                "Whose pen is that?",
+                "あれは誰のペンですか。",
+                "疑問詞 Who・Whose",
+              ],
+              [
+                "Whose book is on the table?",
+                "テーブルの上にあるのは誰の本ですか。",
+                "疑問詞 Who・Whose",
+              ],
+              [
+                "Whose shoes are these?",
+                "これらは誰のくつですか。",
+                "疑問詞 Who・Whose",
+              ],
+              [
+                "Who is absent today?",
+                "今日は誰が欠席ですか。",
+                "疑問詞 Who・Whose",
+              ],
+              [
+                "Whose umbrella is this?",
+                "これは誰の傘ですか。",
+                "疑問詞 Who・Whose",
+              ],
+            ],
+          },
+          {
+            name: "中1-4 疑問詞②・can・現在進行形",
+            group: "中1",
+            s: [
+              [
+                "When is your birthday?",
+                "あなたの誕生日はいつですか。",
+                "疑問詞 When・Which",
+              ],
+              [
+                "When do you get up?",
+                "あなたはいつ起きますか。",
+                "疑問詞 When・Which",
+              ],
+              [
+                "When does the game start?",
+                "試合はいつ始まりますか。",
+                "疑問詞 When・Which",
+              ],
+              [
+                "When do you do your homework?",
+                "あなたはいつ宿題をしますか。",
+                "疑問詞 When・Which",
+              ],
+              [
+                "When is the concert?",
+                "コンサートはいつですか。",
+                "疑問詞 When・Which",
+              ],
+              [
+                "When does the library close?",
+                "図書館はいつ閉まりますか。",
+                "疑問詞 When・Which",
+              ],
+              [
+                "Which do you like, tea or coffee?",
+                "紅茶とコーヒーのどちらが好きですか。",
+                "疑問詞 When・Which",
+              ],
+              [
+                "Which is your bag?",
+                "どれがあなたのかばんですか。",
+                "疑問詞 When・Which",
+              ],
+              [
+                "Which season do you like best?",
+                "あなたはどの季節がいちばん好きですか。",
+                "疑問詞 When・Which",
+              ],
+              [
+                "Which bus goes to the museum?",
+                "どのバスが博物館に行きますか。",
+                "疑問詞 When・Which",
+              ],
+              [
+                "Which color do you want, red or blue?",
+                "赤と青のどちらの色がほしいですか。",
+                "疑問詞 When・Which",
+              ],
+              [
+                "When do they come home?",
+                "彼らはいつ帰宅しますか。",
+                "疑問詞 When・Which",
+              ],
+              [
+                "How are you?",
+                "お元気ですか。",
+                "疑問詞 How（How many・How much・How old など）",
+              ],
+              [
+                "How old are you?",
+                "あなたは何歳ですか。",
+                "疑問詞 How（How many・How much・How old など）",
+              ],
+              [
+                "How many apples do you have?",
+                "あなたはりんごをいくつ持っていますか。",
+                "疑問詞 How（How many・How much・How old など）",
+              ],
+              [
+                "How much is this shirt?",
+                "このシャツはいくらですか。",
+                "疑問詞 How（How many・How much・How old など）",
+              ],
+              [
+                "How do you go to school?",
+                "あなたはどうやって学校に行きますか。",
+                "疑問詞 How（How many・How much・How old など）",
+              ],
+              [
+                "How tall is your brother?",
+                "あなたのお兄さん（弟）は身長がどれくらいですか。",
+                "疑問詞 How（How many・How much・How old など）",
+              ],
+              [
+                "How many students are in your class?",
+                "あなたのクラスには何人の生徒がいますか。",
+                "疑問詞 How（How many・How much・How old など）",
+              ],
+              [
+                "How much is the ticket?",
+                "そのチケットはいくらですか。",
+                "疑問詞 How（How many・How much・How old など）",
+              ],
+              [
+                "How is the weather today?",
+                "今日の天気はどうですか。",
+                "疑問詞 How（How many・How much・How old など）",
+              ],
+              [
+                "How long is this river?",
+                "この川はどれくらいの長さですか。",
+                "疑問詞 How（How many・How much・How old など）",
+              ],
+              [
+                "How do you spell your name?",
+                "あなたの名前はどうつづりますか。",
+                "疑問詞 How（How many・How much・How old など）",
+              ],
+              [
+                "How many books do you read a month?",
+                "あなたは1か月に何冊の本を読みますか。",
+                "疑問詞 How（How many・How much・How old など）",
+              ],
+              ["I can swim.", "私は泳ぐことができます。", "助動詞 can"],
+              [
+                "She can play the violin.",
+                "彼女はバイオリンを弾くことができます。",
+                "助動詞 can",
+              ],
+              [
+                "He can't run fast.",
+                "彼は速く走ることができません。",
+                "助動詞 can",
+              ],
+              ["Can you help me?", "私を手伝ってくれませんか。", "助動詞 can"],
+              [
+                "Can I use your pen?",
+                "あなたのペンを使ってもいいですか。",
+                "助動詞 can",
+              ],
+              ["Yes, I can.", "はい、できます。", "助動詞 can"],
+              ["No, I can't.", "いいえ、できません。", "助動詞 can"],
+              [
+                "My brother can cook well.",
+                "私の兄（弟）は料理が上手です。",
+                "助動詞 can",
+              ],
+              [
+                "Can she speak Spanish?",
+                "彼女はスペイン語を話せますか。",
+                "助動詞 can",
+              ],
+              [
+                "We can see the mountain from here.",
+                "ここから山が見えます。",
+                "助動詞 can",
+              ],
+              [
+                "I cannot open this box.",
+                "私はこの箱を開けることができません。",
+                "助動詞 can",
+              ],
+              [
+                "Can you come to my party?",
+                "私のパーティーに来られますか。",
+                "助動詞 can",
+              ],
+              ["I am reading a book.", "私は本を読んでいます。", "現在進行形"],
+              [
+                "She is cooking dinner.",
+                "彼女は夕食を作っています。",
+                "現在進行形",
+              ],
+              [
+                "They are playing soccer in the park.",
+                "彼らは公園でサッカーをしています。",
+                "現在進行形",
+              ],
+              ["It is raining now.", "今、雨が降っています。", "現在進行形"],
+              ["He is not sleeping.", "彼は寝ていません。", "現在進行形"],
+              [
+                "Are you listening to music?",
+                "あなたは音楽を聞いていますか。",
+                "現在進行形",
+              ],
+              [
+                "What are you doing?",
+                "あなたは何をしていますか。",
+                "現在進行形",
+              ],
+              [
+                "My father is washing the car.",
+                "私の父は車を洗っています。",
+                "現在進行形",
+              ],
+              ["Is Tom running?", "トムは走っていますか。", "現在進行形"],
+              [
+                "The children are singing.",
+                "子どもたちは歌っています。",
+                "現在進行形",
+              ],
+              [
+                "We are waiting for the bus.",
+                "私たちはバスを待っています。",
+                "現在進行形",
+              ],
+              [
+                "I am studying math now.",
+                "私は今、数学を勉強しています。",
+                "現在進行形",
+              ],
+            ],
+          },
+          {
+            name: "中1-5 過去形",
+            group: "中1",
+            s: [
+              [
+                "I played tennis yesterday.",
+                "私は昨日テニスをしました。",
+                "過去形（規則動詞）",
+              ],
+              [
+                "She watched a movie last night.",
+                "彼女は昨夜映画を見ました。",
+                "過去形（規則動詞）",
+              ],
+              [
+                "We visited our grandmother last week.",
+                "私たちは先週、祖母を訪ねました。",
+                "過去形（規則動詞）",
+              ],
+              [
+                "He cleaned his room.",
+                "彼は自分の部屋を掃除しました。",
+                "過去形（規則動詞）",
+              ],
+              [
+                "They walked to the park.",
+                "彼らは公園まで歩きました。",
+                "過去形（規則動詞）",
+              ],
+              [
+                "I studied English for two hours.",
+                "私は2時間英語を勉強しました。",
+                "過去形（規則動詞）",
+              ],
+              [
+                "My mother cooked dinner.",
+                "私の母は夕食を作りました。",
+                "過去形（規則動詞）",
+              ],
+              [
+                "We enjoyed the party.",
+                "私たちはパーティーを楽しみました。",
+                "過去形（規則動詞）",
+              ],
+              [
+                "I helped my father.",
+                "私は父を手伝いました。",
+                "過去形（規則動詞）",
+              ],
+              [
+                "The shop closed at eight.",
+                "その店は8時に閉まりました。",
+                "過去形（規則動詞）",
+              ],
+              [
+                "He called me last night.",
+                "彼は昨夜、私に電話をくれました。",
+                "過去形（規則動詞）",
+              ],
+              [
+                "They lived in Paris two years ago.",
+                "彼らは2年前、パリに住んでいました。",
+                "過去形（規則動詞）",
+              ],
+              [
+                "I went to the park yesterday.",
+                "私は昨日公園に行きました。",
+                "過去形（不規則動詞）",
+              ],
+              [
+                "She ate a sandwich for lunch.",
+                "彼女は昼食にサンドイッチを食べました。",
+                "過去形（不規則動詞）",
+              ],
+              [
+                "We saw a beautiful bird.",
+                "私たちは美しい鳥を見ました。",
+                "過去形（不規則動詞）",
+              ],
+              [
+                "He bought a new bag.",
+                "彼は新しいかばんを買いました。",
+                "過去形（不規則動詞）",
+              ],
+              [
+                "I had a good time.",
+                "私は楽しい時間を過ごしました。",
+                "過去形（不規則動詞）",
+              ],
+              [
+                "They came here last Sunday.",
+                "彼らは先週の日曜日にここに来ました。",
+                "過去形（不規則動詞）",
+              ],
+              [
+                "My sister made a cake.",
+                "私の姉（妹）はケーキを作りました。",
+                "過去形（不規則動詞）",
+              ],
+              [
+                "I got up at seven this morning.",
+                "私は今朝7時に起きました。",
+                "過去形（不規則動詞）",
+              ],
+              [
+                "He wrote a letter to his friend.",
+                "彼は友達に手紙を書きました。",
+                "過去形（不規則動詞）",
+              ],
+              [
+                "We took many pictures.",
+                "私たちはたくさん写真を撮りました。",
+                "過去形（不規則動詞）",
+              ],
+              [
+                "She read a book last night.",
+                "彼女は昨夜、本を読みました。",
+                "過去形（不規則動詞）",
+              ],
+              [
+                "I met Tom at the station.",
+                "私は駅でトムに会いました。",
+                "過去形（不規則動詞）",
+              ],
+              [
+                "I did not go to school yesterday.",
+                "私は昨日学校に行きませんでした。",
+                "過去の否定文・疑問文・be動詞の過去形",
+              ],
+              [
+                "She didn't watch TV last night.",
+                "彼女は昨夜テレビを見ませんでした。",
+                "過去の否定文・疑問文・be動詞の過去形",
+              ],
+              [
+                "We didn't have lunch.",
+                "私たちは昼食を食べませんでした。",
+                "過去の否定文・疑問文・be動詞の過去形",
+              ],
+              [
+                "Did you play soccer yesterday?",
+                "あなたは昨日サッカーをしましたか。",
+                "過去の否定文・疑問文・be動詞の過去形",
+              ],
+              [
+                "Did he come to the party?",
+                "彼はパーティーに来ましたか。",
+                "過去の否定文・疑問文・be動詞の過去形",
+              ],
+              [
+                "What did you eat for breakfast?",
+                "あなたは朝食に何を食べましたか。",
+                "過去の否定文・疑問文・be動詞の過去形",
+              ],
+              [
+                "Where did you go last summer?",
+                "あなたは去年の夏にどこへ行きましたか。",
+                "過去の否定文・疑問文・be動詞の過去形",
+              ],
+              [
+                "Yes, I did.",
+                "はい、しました。",
+                "過去の否定文・疑問文・be動詞の過去形",
+              ],
+              [
+                "No, we didn't.",
+                "いいえ、しませんでした。",
+                "過去の否定文・疑問文・be動詞の過去形",
+              ],
+              [
+                "I was tired yesterday.",
+                "私は昨日疲れていました。",
+                "過去の否定文・疑問文・be動詞の過去形",
+              ],
+              [
+                "They were at the museum.",
+                "彼らは博物館にいました。",
+                "過去の否定文・疑問文・be動詞の過去形",
+              ],
+              [
+                "Was the test difficult?",
+                "そのテストは難しかったですか。",
+                "過去の否定文・疑問文・be動詞の過去形",
+              ],
+            ],
+          },
+          {
+            name: "中1-6 前置詞・There is・日付と時刻",
+            group: "中1",
+            s: [
+              [
+                "The book is on the table.",
+                "その本はテーブルの上にあります。",
+                "前置詞（in・on・at・by など）",
+              ],
+              [
+                "My cat is under the bed.",
+                "私の猫はベッドの下にいます。",
+                "前置詞（in・on・at・by など）",
+              ],
+              [
+                "I get up at six.",
+                "私は6時に起きます。",
+                "前置詞（in・on・at・by など）",
+              ],
+              [
+                "We have a test on Monday.",
+                "私たちは月曜日にテストがあります。",
+                "前置詞（in・on・at・by など）",
+              ],
+              [
+                "He was born in May.",
+                "彼は5月に生まれました。",
+                "前置詞（in・on・at・by など）",
+              ],
+              [
+                "She lives in a small town.",
+                "彼女は小さな町に住んでいます。",
+                "前置詞（in・on・at・by など）",
+              ],
+              [
+                "I go to school by bike.",
+                "私は自転車で学校に行きます。",
+                "前置詞（in・on・at・by など）",
+              ],
+              [
+                "The bank is next to the post office.",
+                "銀行は郵便局のとなりにあります。",
+                "前置詞（in・on・at・by など）",
+              ],
+              [
+                "There is a park near my house.",
+                "私の家の近くに公園があります。",
+                "前置詞（in・on・at・by など）",
+              ],
+              [
+                "Meet me in front of the station.",
+                "駅の前で会いましょう。",
+                "前置詞（in・on・at・by など）",
+              ],
+              [
+                "I study with my friend.",
+                "私は友達といっしょに勉強します。",
+                "前置詞（in・on・at・by など）",
+              ],
+              [
+                "The ball is behind the box.",
+                "ボールは箱の後ろにあります。",
+                "前置詞（in・on・at・by など）",
+              ],
+              [
+                "There is a book on the desk.",
+                "机の上に本が1冊あります。",
+                "There is / There are",
+              ],
+              [
+                "There are two cats under the tree.",
+                "木の下に猫が2匹います。",
+                "There is / There are",
+              ],
+              [
+                "There is a park near my school.",
+                "私の学校の近くに公園があります。",
+                "There is / There are",
+              ],
+              [
+                "There are many students in the gym.",
+                "体育館にはたくさんの生徒がいます。",
+                "There is / There are",
+              ],
+              [
+                "Is there a bank near here?",
+                "この近くに銀行はありますか。",
+                "There is / There are",
+              ],
+              [
+                "Are there any shops on this street?",
+                "この通りに店はありますか。",
+                "There is / There are",
+              ],
+              ["Yes, there is.", "はい、あります。", "There is / There are"],
+              [
+                "No, there aren't.",
+                "いいえ、ありません。",
+                "There is / There are",
+              ],
+              [
+                "There isn't any milk in the fridge.",
+                "冷蔵庫に牛乳が全くありません。",
+                "There is / There are",
+              ],
+              [
+                "There are seven days in a week.",
+                "1週間は7日あります。",
+                "There is / There are",
+              ],
+              [
+                "How many people are there in your family?",
+                "あなたの家族は何人ですか。",
+                "There is / There are",
+              ],
+              [
+                "There is a lot of snow in January.",
+                "1月にはたくさん雪が降ります。",
+                "There is / There are",
+              ],
+              [
+                "It is Monday today.",
+                "今日は月曜日です。",
+                "日付・曜日・時刻・季節",
+              ],
+              [
+                "It is half past seven.",
+                "7時30分です。",
+                "日付・曜日・時刻・季節",
+              ],
+              [
+                "My birthday is October fifth.",
+                "私の誕生日は10月5日です。",
+                "日付・曜日・時刻・季節",
+              ],
+              [
+                "School starts at eight thirty.",
+                "学校は8時30分に始まります。",
+                "日付・曜日・時刻・季節",
+              ],
+              [
+                "We have no school on Sunday.",
+                "私たちは日曜日は学校がありません。",
+                "日付・曜日・時刻・季節",
+              ],
+              [
+                "Spring is my favorite season.",
+                "春は私のいちばん好きな季節です。",
+                "日付・曜日・時刻・季節",
+              ],
+              [
+                "Summer is hot and winter is cold.",
+                "夏は暑く、冬は寒いです。",
+                "日付・曜日・時刻・季節",
+              ],
+              [
+                "There are twelve months in a year.",
+                "1年は12か月あります。",
+                "日付・曜日・時刻・季節",
+              ],
+              [
+                "I go to bed at ten.",
+                "私は10時に寝ます。",
+                "日付・曜日・時刻・季節",
+              ],
+              [
+                "The concert is on Saturday at two.",
+                "コンサートは土曜日の2時です。",
+                "日付・曜日・時刻・季節",
+              ],
+              [
+                "It is a quarter to nine.",
+                "9時15分前です。",
+                "日付・曜日・時刻・季節",
+              ],
+              [
+                "Christmas is in December.",
+                "クリスマスは12月です。",
+                "日付・曜日・時刻・季節",
+              ],
+            ],
+          },
+        ],
+      );
+
+      function seed() {
+        PRESET.forEach((p) => {
+          if (D.seeded.includes(p.name)) return;
+          D.seeded.push(p.name);
+          if (D.units.some((u) => u.name == p.name)) return;
+          D.units.push({
+            id: uid(),
+            name: p.name,
+            group: p.group,
+            hid: 0,
+            s: p.s.map(([en, ja, t]) => ({ en, ja, t, w: 0, c: {} })),
+          });
+        });
+        save();
+      }
+      seed();
       home();
     </script>
   </body>
