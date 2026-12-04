@@ -11,6 +11,8 @@ const FILES = [
   "./js/edit.js",
   "./js/main.js",
   "./data/preset_chu1.js",
+  "./data/preset_chu2.js",
+  "./data/preset_chu3.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon-512-maskable.png",
